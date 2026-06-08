@@ -13,6 +13,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +88,7 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
     // Air gesture camera parameters
     var airGestureEnabled by remember { mutableStateOf(true) }
     var airPoint by remember { mutableStateOf<Offset?>(null) }
+    var activeGestureType by remember { mutableStateOf(0) } // 0: Heart, 1: Peace, 2: Open, 3: Fist, 4: Twirl
     val cameraPermissionState = rememberPermissionState(
         android.Manifest.permission.CAMERA
     )
@@ -131,7 +134,7 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
     val tickState = remember { mutableLongStateOf(0L) }
     var lastFrameTime = remember { System.nanoTime() }
 
-    LaunchedEffect(airGestureEnabled, airPoint) {
+    LaunchedEffect(airGestureEnabled, airPoint, activeGestureType) {
         while (isActive) {
             withFrameMillis { time ->
                 val now = System.nanoTime()
@@ -159,7 +162,8 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                     particleLimit = particleCount,
                     timeSec = time / 1000f,
                     interactiveWind = sensorEnabled,
-                    heartScaleSlider = heartScale
+                    heartScaleSlider = heartScale,
+                    activeGesture = activeGestureType
                 )
 
                 tickState.longValue = time
@@ -222,23 +226,65 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                 .statusBarsPadding()
         )
 
-        // Air Gesture Camera Live Preview Card (Upper Right quadrant)
+        // Invisible Air Gesture Camera processing in the background
         if (airGestureEnabled && cameraPermissionState.status.isGranted) {
             AirGestureCameraView(
                 onAirGestureDetected = { gx, gy ->
-                    // Convert normalized tracking coordinate to pixel space
                     if (engine.width > 0 && engine.height > 0) {
                         airPoint = Offset(gx * engine.width, gy * engine.height)
                     }
                 },
-                accentColor = accentColor,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 90.dp, end = 20.dp)
-                    .statusBarsPadding()
+                onGestureTypeDetected = { gestureType ->
+                    activeGestureType = gestureType
+                }
             )
         } else {
             airPoint = null
+            activeGestureType = 0
+        }
+
+        // Beautiful glassmorphic holographic hand gesture detector HUD overlay
+        AnimatedVisibility(
+            visible = airGestureEnabled && cameraPermissionState.status.isGranted,
+            enter = fadeIn() + slideInVertically(initialOffsetY = { -50 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { -50 }),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 74.dp)
+                .statusBarsPadding()
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xDD0C011F)),
+                border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(accentColor.copy(alpha = 0.8f), Color(0xFF8600FF)))),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.padding(horizontal = 24.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Text(
+                        text = when (activeGestureType) {
+                            1 -> "✌️ 比耶 🌟 星星连线和平印记"
+                            2 -> "✋ 张开 🌟 恒星膨胀极速扩张"
+                            3 -> "✊ 握紧 🌟 黑洞引力坍缩奇点"
+                            4 -> "🌀 转圈 🌟 宇宙星云狂飙漩涡"
+                            else -> "💖 比心 🌟 恒星凝聚深粉星芯"
+                        },
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+            }
         }
 
         // Bottom Dashboard Panel (Expanded visual card with tabs and sliding modifiers)

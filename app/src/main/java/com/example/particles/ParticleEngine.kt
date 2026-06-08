@@ -70,7 +70,8 @@ class ParticleEngine(private val maxParticles: Int = 1500) {
         particleLimit: Int,   // e.g. 500-1500 slider
         timeSec: Float,
         interactiveWind: Boolean, // gravity sensor enabled
-        heartScaleSlider: Float // adjustable heart scale size (0.5 to 1.5)
+        heartScaleSlider: Float, // adjustable heart scale size (0.5 to 1.5)
+        activeGesture: Int = 0 // 0: Heart, 1: Peace, 2: Open, 3: Fist, 4: Twirl
     ) {
         val centerX = width / 2f
         val centerY = height / 2.2f
@@ -112,17 +113,69 @@ class ParticleEngine(private val maxParticles: Int = 1500) {
             }
         }
 
+        // Precompute values for peace sign to avoid division in the loop
+        val palmCount = (activeCount * 0.45f).toInt()
+        val indexFingerCount = (activeCount * 0.28f).toInt()
+        val middleFingerCount = activeCount - palmCount - indexFingerCount
+
         // Loop and apply physical updates to the slice of particles
         for (i in 0 until activeCount) {
             val p = particles[i]
 
-            // Dynamic Home targets recalculation with pulses
+            // Recalculate target coordinates (homeX, homeY) based on detected gesture state
             val t = (i.toFloat() / activeCount) * (2f * Math.PI.toFloat())
-            val hx = 16f * sin(t).pow(3)
-            val hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
+            var hx = 0f
+            var hy = 0f
 
-            p.homeX = centerX + hx * baseScale * pulseFactor
-            p.homeY = centerY + hy * baseScale * pulseFactor
+            when (activeGesture) {
+                0 -> { // Standard Heart ❤️
+                    hx = 16f * sin(t).pow(3)
+                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
+                    p.homeX = centerX + hx * baseScale * pulseFactor
+                    p.homeY = centerY + hy * baseScale * pulseFactor
+                }
+                1 -> { // Peace / Victory hand ✌️
+                    if (i < palmCount) {
+                        val angle = (i.toFloat() / palmCount) * (2f * Math.PI.toFloat())
+                        val r = 5.5f + 0.8f * sin(angle * 3f)
+                        hx = r * cos(angle)
+                        hy = 5f + r * sin(angle)
+                    } else if (i < palmCount + indexFingerCount) {
+                        val tIdx = (i - palmCount).toFloat() / indexFingerCount
+                        val progress = if (tIdx < 0.5f) tIdx * 2f else (1f - tIdx) * 2f
+                        hx = -2.8f - progress * 2.2f
+                        hy = 1f - progress * 15f
+                    } else {
+                        val tMid = (i - palmCount - indexFingerCount).toFloat() / middleFingerCount
+                        val progress = if (tMid < 0.5f) tMid * 2f else (1f - tMid) * 2f
+                        hx = 1.8f + progress * 2.2f
+                        hy = 1f - progress * 16.5f
+                    }
+                    p.homeX = centerX + hx * baseScale * pulseFactor
+                    p.homeY = centerY + hy * baseScale * pulseFactor
+                }
+                2 -> { // Open Cosmos ✋ (large expanded heart nebula)
+                    hx = 16f * sin(t).pow(3)
+                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
+                    p.homeX = centerX + hx * baseScale * 2.2f * pulseFactor
+                    p.homeY = centerY + hy * baseScale * 2.2f * pulseFactor
+                }
+                3 -> { // Concentrated Fist ✊ (imploded/collapsed super-density white core)
+                    hx = 16f * sin(t).pow(3)
+                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
+                    p.homeX = centerX + hx * baseScale * 0.12f
+                    p.homeY = centerY + hy * baseScale * 0.12f
+                }
+                4 -> { // Twirl Spiral 🌀 (whirlpool galactic cosmos)
+                    val arm = i % 3
+                    val theta = (i.toFloat() / activeCount) * 8.5f * Math.PI.toFloat() + timeSec * 1.5f
+                    val rad = 1.5f + (i.toFloat() / activeCount) * 14f
+                    hx = rad * cos(theta + arm * 2f * Math.PI.toFloat() / 3f)
+                    hy = rad * sin(theta + arm * 2f * Math.PI.toFloat() / 3f)
+                    p.homeX = centerX + hx * baseScale * pulseFactor
+                    p.homeY = centerY + hy * baseScale * pulseFactor
+                }
+            }
 
             // Compute actual colors based on distance to heart structure to look amazing!
             p.color = getPaletteColor(paletteIndex, p, i, activeCount, timeSec)
@@ -162,13 +215,22 @@ class ParticleEngine(private val maxParticles: Int = 1500) {
                         }
                     }
 
-                    // Jelly Spring-back force returning particles to heart shape
-                    val k = 15f // spring coefficient
+                    // Jelly Spring-back force returning particles to home shape
+                    val k = if (activeGesture == 3) 28f else 15f // faster spring when clenching
                     val sx = (p.homeX - p.x) * k
                     val sy = (p.homeY - p.y) * k
 
                     ax += sx + gx
                     ay += sy + gy
+
+                    // If user is doing circling/twirling finger movement, inject extra orbital vortex
+                    if (activeGesture == 4) {
+                        val vx = p.x - centerX
+                        val vy = p.y - centerY
+                        val vdist = sqrt(vx * vx + vy * vy) + 5f
+                        ax += (-vy / vdist) * 230f
+                        ay += (vx / vdist) * 230f
+                    }
 
                     // Integrate Acceleration to Velocity
                     p.vx = (p.vx + ax * dt) * damping
