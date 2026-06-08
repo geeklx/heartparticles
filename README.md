@@ -1,21 +1,50 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# 💖 心形星尘 (Heart Stardust) — 物理拟真交互艺术画布
 
-# Run and deploy your AI Studio app
+一款基于 Android **Jetpack Compose** 打造的高保真、物理拟真的心形粒子特效互动界面。它融合了流体力学阻尼计算、引力牵引以及重力传感器物理反馈，能够在所有现代 Android 设备上轻松保持 **60 FPS** 满帧极致流畅运行。
 
-This contains everything you need to run your app locally.
+---
 
-View your app in AI Studio: https://ai.studio/apps/8b25c505-00f0-4381-b0c3-176178cf7103
+## 🌟 核心特色 (Key Features)
 
-## Run Locally
+*   **👋 多重手势交互 & 引力捕获器**
+    *   **单指轻滑**：星尘粒子将产生磁力拉扯感，受到指尖引力场强制吸纳，产生极其顺滑的空气流体跟随特效。
+    *   **多指触控**：支持多点触控（Multi-Touch）感应，每一个手指都将映射为一个独特的重力黑洞漩涡，强制星尘分流起舞。
+    *   **屏幕双击**：任何位置快速双击，即可激发超强冲击波——粒子瞬间朝四周膨胀大爆炸！
 
-**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+*   **✨ 深度物理动力学 & 平滑阻尼**
+    *   **动态阻尼惯性 (Friction)**：采用流畅的拉格朗日牛顿动力学公式，带有一键可调阻尼。粒子既能顺滑流散，极速收拢，又能呈现太空飘逸或厚重水流的解压运动感。
+    *   **弹性复位机制 (Spring-back)**：星轨核心拥有微型弹性系数，让粒子在未受外力牵引时轻柔还原成完美的律动心形。
 
+*   **🎨 四大霓虹星环色系 & 3层辉光粒子层 (3-Layer Glow Render)**
+    *   **极光幻境 (Aurora Cycle)**：如置身冰岛极夜，幽绿与妖娆紫、冰蓝在心核中冷冽律动。
+    *   **熔岩炽热 (Ruby Lava)**：炙热如火山岩浆，岩红、璀璨金渐变，散发恒星般的高能热浪。
+    *   **极地冰蓝 (Cyber Neon)**：未来主义霓虹，冰洋青、电子紫与银光交错。
+    *   **星云炫彩 (Rainbow Dust)**：全光谱色系飞速滚动，宛若璀璨仙女座星轨。
+    *   *每个粒子均由「外层透明晕染环」、「饱和饱满皮层」以及「核心白亮高光核」组成，在不消耗 GPU 的条件下模拟完美等离子发光体。*
 
-1. Open Android Studio
-2. Select **Open** and choose the directory containing this project
-3. Allow Android Studio to fix any incompatibilities as it imports the project.
-4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
-5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
-6. Run the app on an emulator or physical device
+*   **💓 双重舒张舒缩心跳 (Double-systole Pulse)**
+    *   支持模拟人类真实心跳节奏的 **双重搏动算法**。支持从 30 到 160 自定义 BPM，让心形粒子真正具有生命力的收舒起落。
+
+*   **🌀 陀螺仪重力感应感知 (Gravity Wind)**
+    *   整合硬件加速度传感器。倾斜手机，周围的星尘和虚空的宇宙微风便会依照你晃动手机的物理方向产生真实的偏移。
+
+---
+
+## 🎮 玩家极简探索指南 (How to play)
+
+1.  **抚摸律动**：在屏幕上轻轻按住划过，体验星光磁吸汇聚。
+2.  **双击爆炸**：在任意星尘密集处快速双击，触发唯美的星震破裂大爆炸。
+3.  **引力轨道**：切换到 **重力轨道 (Gravity Orbit)**，粒子将围绕你的指尖呈星系风暴般螺旋公转。
+4.  **物理微调**：
+    *   将 **能量阻尼感 (Friction)** 滑动至 `0.98`：粒子惯性极大，会有在冰面漂移的感觉。
+    *   将 **密度 (Density)** 调至 `1500`，**心核比例** 调大，享受最密实的霓虹流光。
+    *   勾选 **重力感倾**，物理翻转手中设备。
+
+---
+
+## 🛠️ 技术内幕 & 60帧满帧优化诀窍
+
+为了在 Android 各种中低端设备上保持跑满 60Hz 甚至 120Hz 屏幕上限，应用内进行了深度的性能调校：
+1.  **零零散散内存分配 (Zero Allocations inside loop)**：通过预先在 ArrayList 填充粒子对象进行常态数据复用，在更新与绘制逻辑的核心一帧中完全避免产生临时垃圾对象，远离 GC 颤抖性卡顿。
+2.  **基于 System.nanoTime 物理缩放时间 (Delta Time scaling)**：彻底避开由于偶发系统卡帧导致的运动变速，用真实秒数微分更新位置，使动画无比均质、顺滑。
+3.  **组合式 Draw 管道 (Single Canvas Draw Call)**：全屏幕交互操作在 Jetpack Compose 的 `Canvas` 内完成，仅使用原生的极速 `drawCircle` 与 `BlendMode.Screen` 进行 GPU 特效加速。
