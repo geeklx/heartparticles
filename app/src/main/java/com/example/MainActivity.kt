@@ -240,7 +240,6 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
             )
         } else {
             airPoint = null
-            activeGestureType = 0
         }
 
         // Beautiful glassmorphic holographic hand gesture detector HUD overlay
@@ -318,6 +317,8 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                 onSensorChange = { sensorEnabled = it },
                 airGestureEnabled = airGestureEnabled,
                 onAirGestureChange = { airGestureEnabled = it },
+                activeGestureType = activeGestureType,
+                onGestureTypeChange = { activeGestureType = it },
                 accentColor = accentColor,
                 onTriggerExplode = { engine.triggerExplosion(force = 550f) },
                 onResetEngine = {
@@ -518,6 +519,8 @@ fun ControlCenterCard(
     onSensorChange: (Boolean) -> Unit,
     airGestureEnabled: Boolean,
     onAirGestureChange: (Boolean) -> Unit,
+    activeGestureType: Int,
+    onGestureTypeChange: (Int) -> Unit,
     accentColor: Color,
     onTriggerExplode: () -> Unit,
     onResetEngine: () -> Unit,
@@ -660,6 +663,58 @@ fun ControlCenterCard(
                                 text = title,
                                 color = if (isSel) Color.White else Color.Gray,
                                 fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Interactive Gesture Shape / Starburst Structure Selector
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "星核宇宙结构形状 (Interactive Shapes)",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = if (airGestureEnabled) "📷 隔空感应控形中" else "👆 当前手动预设",
+                        color = accentColor.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val shapes = listOf("❤️ 心形", "✌️ 星耶", "✋ 扩张", "✊ 奇点", "🌀 漩涡")
+                    shapes.forEachIndexed { index, title ->
+                        val isSel = activeGestureType == index
+                        val bg = if (isSel) accentColor.copy(alpha = 0.22f) else Color(0x22000000)
+                        val borderCol = if (isSel) accentColor else Color(0x13FFFFFF)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(bg)
+                                .border(1.dp, borderCol, RoundedCornerShape(10.dp))
+                                .clickable { onGestureTypeChange(index) }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = title,
+                                color = if (isSel) Color.White else Color.Gray,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center
                             )

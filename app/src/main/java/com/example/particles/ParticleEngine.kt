@@ -28,7 +28,7 @@ class ParticleEngine(private val maxParticles: Int = 1500) {
         width = w
         height = h
         val centerX = w / 2f
-        val centerY = h / 2.2f // Shifted slightly upwards for aesthetics
+        val centerY = h / 2f
 
         val minDimension = min(w, h)
         // Heart scale based on screen size
@@ -74,7 +74,7 @@ class ParticleEngine(private val maxParticles: Int = 1500) {
         activeGesture: Int = 0 // 0: Heart, 1: Peace, 2: Open, 3: Fist, 4: Twirl
     ) {
         val centerX = width / 2f
-        val centerY = height / 2.2f
+        val centerY = height / 2f
         val minDimension = min(width, height)
         val baseScale = (minDimension / 36f) * heartScaleSlider
 
@@ -130,50 +130,52 @@ class ParticleEngine(private val maxParticles: Int = 1500) {
             when (activeGesture) {
                 0 -> { // Standard Heart ❤️
                     hx = 16f * sin(t).pow(3)
-                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
+                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t)) - 5.5f
                     p.homeX = centerX + hx * baseScale * pulseFactor
                     p.homeY = centerY + hy * baseScale * pulseFactor
                 }
                 1 -> { // Peace / Victory hand ✌️
                     if (i < palmCount) {
                         val angle = (i.toFloat() / palmCount) * (2f * Math.PI.toFloat())
-                        val r = 5.5f + 0.8f * sin(angle * 3f)
+                        val r = 5.2f + 0.6f * sin(angle * 3f)
                         hx = r * cos(angle)
-                        hy = 5f + r * sin(angle)
+                        hy = 4.0f + r * sin(angle)
                     } else if (i < palmCount + indexFingerCount) {
                         val tIdx = (i - palmCount).toFloat() / indexFingerCount
                         val progress = if (tIdx < 0.5f) tIdx * 2f else (1f - tIdx) * 2f
-                        hx = -2.8f - progress * 2.2f
-                        hy = 1f - progress * 15f
+                        hx = -2.5f - progress * 1.5f
+                        hy = 1f - progress * 14.5f
                     } else {
                         val tMid = (i - palmCount - indexFingerCount).toFloat() / middleFingerCount
                         val progress = if (tMid < 0.5f) tMid * 2f else (1f - tMid) * 2f
-                        hx = 1.8f + progress * 2.2f
-                        hy = 1f - progress * 16.5f
+                        hx = 1.8f + progress * 1.5f
+                        hy = 1f - progress * 16.0f
                     }
-                    p.homeX = centerX + hx * baseScale * pulseFactor
-                    p.homeY = centerY + hy * baseScale * pulseFactor
+                    val hxCentered = hx
+                    val hyCentered = hy + 2.2f // Centers peace sign vertically around y=0
+                    p.homeX = centerX + hxCentered * baseScale * 0.95f * pulseFactor
+                    p.homeY = centerY + hyCentered * baseScale * 0.95f * pulseFactor
                 }
-                2 -> { // Open Cosmos ✋ (large expanded heart nebula)
+                2 -> { // Open Cosmos ✋ (large expanded layout)
                     hx = 16f * sin(t).pow(3)
-                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
-                    p.homeX = centerX + hx * baseScale * 2.2f * pulseFactor
-                    p.homeY = centerY + hy * baseScale * 2.2f * pulseFactor
+                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t)) - 5.5f
+                    p.homeX = centerX + hx * baseScale * 1.4f * pulseFactor
+                    p.homeY = centerY + hy * baseScale * 1.4f * pulseFactor
                 }
                 3 -> { // Concentrated Fist ✊ (imploded/collapsed super-density white core)
                     hx = 16f * sin(t).pow(3)
-                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t))
-                    p.homeX = centerX + hx * baseScale * 0.12f
-                    p.homeY = centerY + hy * baseScale * 0.12f
+                    hy = -(13f * cos(t) - 5f * cos(2f * t) - 2f * cos(3f * t) - cos(4f * t)) - 5.5f
+                    p.homeX = centerX + hx * baseScale * 0.35f * pulseFactor
+                    p.homeY = centerY + hy * baseScale * 0.35f * pulseFactor
                 }
                 4 -> { // Twirl Spiral 🌀 (whirlpool galactic cosmos)
                     val arm = i % 3
                     val theta = (i.toFloat() / activeCount) * 8.5f * Math.PI.toFloat() + timeSec * 1.5f
-                    val rad = 1.5f + (i.toFloat() / activeCount) * 14f
+                    val rad = 1.5f + (i.toFloat() / activeCount) * 13f
                     hx = rad * cos(theta + arm * 2f * Math.PI.toFloat() / 3f)
                     hy = rad * sin(theta + arm * 2f * Math.PI.toFloat() / 3f)
-                    p.homeX = centerX + hx * baseScale * pulseFactor
-                    p.homeY = centerY + hy * baseScale * pulseFactor
+                    p.homeX = centerX + hx * baseScale * 1.05f * pulseFactor
+                    p.homeY = centerY + hy * baseScale * 1.05f * pulseFactor
                 }
             }
 
