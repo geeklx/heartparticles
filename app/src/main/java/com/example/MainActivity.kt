@@ -39,7 +39,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.particles.GravitySensorManager
 import com.example.particles.InteractiveHeartCanvas
 import com.example.particles.ParticleEngine
+import com.example.particles.AirGestureCameraView
 import com.example.ui.theme.MyApplicationTheme
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.isActive
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -72,6 +77,20 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
 
     // Touch points buffer
     val touchPoints = remember { mutableStateListOf<Offset>() }
+
+    // Air gesture camera parameters
+    var airGestureEnabled by remember { mutableStateOf(false) }
+    var airPoint by remember { mutableStateOf<Offset?>(null) }
+    val cameraPermissionState = rememberPermissionState(
+        android.Manifest.permission.CAMERA
+    )
+
+    // Trigger permission request automatically if user checks air gesture toggle
+    LaunchedEffect(airGestureEnabled) {
+        if (airGestureEnabled && !cameraPermissionState.status.isGranted) {
+            cameraPermissionState.launchPermissionRequest()
+        }
+    }
 
     // Adjustable sliders & control states
     var modeSelected by remember { mutableStateOf(0) } // 0: Heart Magnet, 1: Stardust Stream, 2: Gravity Orbit
@@ -107,7 +126,7 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
     val tickState = remember { mutableLongStateOf(0L) }
     var lastFrameTime = remember { System.nanoTime() }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(airGestureEnabled, airPoint) {
         while (isActive) {
             withFrameMillis { time ->
                 val now = System.nanoTime()
@@ -115,9 +134,16 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                 val dt = ((now - lastFrameTime) / 1_000_000_000f).coerceIn(0.005f, 0.033f)
                 lastFrameTime = now
 
+                // Seamless integration: Merge hand tracking coords with screen touching coords
+                val unifiedPoints = if (airGestureEnabled && airPoint != null) {
+                    touchPoints.toList() + airPoint!!
+                } else {
+                    touchPoints.toList()
+                }
+
                 engine.update(
                     dt = dt,
-                    touchPoints = touchPoints,
+                    touchPoints = unifiedPoints,
                     tiltX = tiltX,
                     tiltY = tiltY,
                     bpm = bpmMultiplier,
@@ -162,11 +188,11 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize()
         )
 
-        // Status Indicator Overlay
+        // Status Indicator Overlay (Merged with Air tracking active indication)
         StatusIndicator(
             activeParticles = particleCount,
             isSensorEnabled = sensorEnabled,
-            activePoints = touchPoints.size,
+            activePoints = touchPoints.size + (if (airGestureEnabled && airPoint != null) 1 else 0),
             accentColor = accentColor,
             onInfoClick = { showInfoDialog = true },
             modifier = Modifier
@@ -182,12 +208,32 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
             onClick = { controlsCollapsed = !controlsCollapsed },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = if (controlsCollapsed) 32.dp else 400.dp, end = 20.dp)
+                .padding(bottom = if (controlsCollapsed) 32.dp else 415.dp, end = 20.dp)
                 // Offset above bottom card sheet when expanded
                 .statusBarsPadding()
         )
 
+        // Air Gesture Camera Live Preview Card (Upper Right quadrant)
+        if (airGestureEnabled && cameraPermissionState.status.isGranted) {
+            AirGestureCameraView(
+                onAirGestureDetected = { gx, gy ->
+                    // Convert normalized tracking coordinate to pixel space
+                    if (engine.width > 0 && engine.height > 0) {
+                        airPoint = Offset(gx * engine.width, gy * engine.height)
+                    }
+                },
+                accentColor = accentColor,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 90.dp, end = 20.dp)
+                    .statusBarsPadding()
+            )
+        } else {
+            airPoint = null
+        }
+
         // Bottom Dashboard Panel (Expanded visual card with tabs and sliding modifiers)
+        @OptIn(ExperimentalPermissionsApi::class)
         AnimatedVisibility(
             visible = !controlsCollapsed,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
@@ -215,6 +261,8 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                 onGlowChange = { glowEnabled = it },
                 sensorEnabled = sensorEnabled,
                 onSensorChange = { sensorEnabled = it },
+                airGestureEnabled = airGestureEnabled,
+                onAirGestureChange = { airGestureEnabled = it },
                 accentColor = accentColor,
                 onTriggerExplode = { engine.triggerExplosion(force = 550f) },
                 onResetEngine = {
@@ -412,6 +460,8 @@ fun ControlCenterCard(
     onGlowChange: (Boolean) -> Unit,
     sensorEnabled: Boolean,
     onSensorChange: (Boolean) -> Unit,
+    airGestureEnabled: Boolean,
+    onAirGestureChange: (Boolean) -> Unit,
     accentColor: Color,
     onTriggerExplode: () -> Unit,
     onResetEngine: () -> Unit,
@@ -646,7 +696,7 @@ fun ControlCenterCard(
                             )
                         }
 
-                        // Auxiliary Toggle Options (Accelerometer winds & Neon layered glow toggle)
+                        // Auxiliary Toggle Options (Glow, G-sensor tilt, & Air hand gesture toggle)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -667,7 +717,7 @@ fun ControlCenterCard(
                                     onCheckedChange = onGlowChange,
                                     colors = CheckboxDefaults.colors(checkedColor = accentColor)
                                 )
-                                Text("霓虹辉光", color = Color.LightGray, fontSize = 11.sp)
+                                Text("辉光", color = Color.LightGray, fontSize = 11.sp)
                             }
 
                             // G-sensor tilt gravity modifier
@@ -683,7 +733,23 @@ fun ControlCenterCard(
                                     onCheckedChange = onSensorChange,
                                     colors = CheckboxDefaults.colors(checkedColor = accentColor)
                                 )
-                                Text("重力感倾", color = Color.LightGray, fontSize = 11.sp)
+                                Text("重力", color = Color.LightGray, fontSize = 11.sp)
+                            }
+
+                            // Camera Air Gesture detection modifier
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onAirGestureChange(!airGestureEnabled) }
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                Checkbox(
+                                    checked = airGestureEnabled,
+                                    onCheckedChange = onAirGestureChange,
+                                    colors = CheckboxDefaults.colors(checkedColor = accentColor)
+                                )
+                                Text("隔空手势", color = Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
