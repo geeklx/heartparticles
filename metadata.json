@@ -1,0 +1,6 @@
+{
+  "name": "心形星尘",
+  "description": "一款物理拟真的心形粒子交互艺术画布。支持指尖手势磁吸牵引、心率律动、阻尼触控反馈及多色霓虹光圈特效，在Android设备上保持60FPS满帧流畅运行。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
