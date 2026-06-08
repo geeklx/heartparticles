@@ -40,30 +40,6 @@ fun InteractiveHeartCanvas(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                // 1. Double tap to explode
-                .pointerInput(engine) {
-                    detectTapGestures(
-                        onDoubleTap = { offset ->
-                            engine.triggerExplosion(force = 550f)
-                        }
-                    )
-                }
-                // 2. Continuous raw multi-touch tracking
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val pressedChanges = event.changes.filter { it.pressed }
-                            val points = pressedChanges.map { it.position }
-                            onTouchPointsChanged(points)
-                            
-                            // Let parents or children handle scroll/system navigation safely
-                            if (pressedChanges.isNotEmpty()) {
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    }
-                }
                 .onSizeChanged { size ->
                     if (size.width > 0 && size.height > 0) {
                         engine.initLayout(size.width.toFloat(), size.height.toFloat())

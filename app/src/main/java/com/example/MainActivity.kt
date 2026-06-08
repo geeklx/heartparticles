@@ -17,15 +17,20 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -79,7 +84,7 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
     val touchPoints = remember { mutableStateListOf<Offset>() }
 
     // Air gesture camera parameters
-    var airGestureEnabled by remember { mutableStateOf(false) }
+    var airGestureEnabled by remember { mutableStateOf(true) }
     var airPoint by remember { mutableStateOf<Offset?>(null) }
     val cameraPermissionState = rememberPermissionState(
         android.Manifest.permission.CAMERA
@@ -102,7 +107,7 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
     var heartScale by remember { mutableStateOf(1.0f) } // general scaling
     var glowEnabled by remember { mutableStateOf(true) } // quality/performance mode
     var sensorEnabled by remember { mutableStateOf(false) } // gravity accelerometer winds
-    var controlsCollapsed by remember { mutableStateOf(false) } // collapsible configuration panel
+    var controlsCollapsed by remember { mutableStateOf(true) } // Collapsed on startup for clean, immersive visual
     var showInfoDialog by remember { mutableStateOf(false) } // quick educational popup
 
     // Gravity accelerometer tracker
@@ -134,11 +139,11 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                 val dt = ((now - lastFrameTime) / 1_000_000_000f).coerceIn(0.005f, 0.033f)
                 lastFrameTime = now
 
-                // Seamless integration: Merge hand tracking coords with screen touching coords
+                // Clean Air Tracking: Bypasses screen sliding touch coordinates completely
                 val unifiedPoints = if (airGestureEnabled && airPoint != null) {
-                    touchPoints.toList() + airPoint!!
+                    listOf(airPoint!!)
                 } else {
-                    touchPoints.toList()
+                    emptyList()
                 }
 
                 engine.update(
@@ -178,21 +183,25 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
         InteractiveHeartCanvas(
             engine = engine,
             tickState = tickState.longValue,
-            touchPoints = touchPoints,
-            onTouchPointsChanged = { updatedList ->
-                touchPoints.clear()
-                touchPoints.addAll(updatedList)
-            },
+            touchPoints = emptyList(),
+            onTouchPointsChanged = {},
             particleLimit = particleCount,
             isGlowEnabled = glowEnabled,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    controlsCollapsed = true
+                }
         )
 
-        // Status Indicator Overlay (Merged with Air tracking active indication)
+        // Status Indicator Overlay (Show hand swipe status)
         StatusIndicator(
             activeParticles = particleCount,
             isSensorEnabled = sensorEnabled,
-            activePoints = touchPoints.size + (if (airGestureEnabled && airPoint != null) 1 else 0),
+            activePoints = if (airGestureEnabled && airPoint != null) 1 else 0,
             accentColor = accentColor,
             onInfoClick = { showInfoDialog = true },
             modifier = Modifier
@@ -268,7 +277,8 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                 onResetEngine = {
                     engine.initLayout(engine.width, engine.height)
                     engine.triggerExplosion(force = 220f)
-                }
+                },
+                onCollapse = { controlsCollapsed = true }
             )
         }
 
@@ -300,19 +310,19 @@ fun HeartParticleWorkspace(modifier: Modifier = Modifier) {
                         modifier = Modifier.verticalScroll(rememberScrollState())
                     ) {
                         Text(
-                            text = "欢迎体验物理拟真星尘艺术画布！这款应用集成了先进的流体阻尼力场，为您带来极致解压的触控体验：",
+                            text = "欢迎体验物理拟真星尘艺术画布！这款应用深度融合了前置 CameraX 微型流体探测与重力传感器反馈：",
                             color = Color.LightGray,
                             fontSize = 14.sp
                         )
                         Divider(color = Color(0x33FFFFFF))
                         Text(
-                            text = "👋 手势互动：\n• 单指拖动：磁吸引流，粒子会跟随流体力学规律优雅跟手受引力聚拢。\n• 多指触控：支持多重重力陷阱多指同屏操控，粒子会分流飞舞！\n• 屏幕双击：释放惊艳的粒子扩散射线大爆炸！",
+                            text = "👋 隔空魔法手势交互：\n• 挥动双手：将手掌对准前置摄像头移动，即可隔空投射“虚空磁力重力圈”，让流光粒子随着您的手势完美狂舞！\n• 纯净视觉：彻底去除了繁杂的屏幕滑动触碰，给您最极致、纯粹的隔空触感魔法操作。",
                             color = Color.White,
                             fontSize = 14.sp
                         )
                         Divider(color = Color(0x33FFFFFF))
                         Text(
-                            text = "🔬 物理模拟调校：\n• 阻尼摩擦 (Friction)：改变粒子在空中的滑行惯性。接近0.99时运动顺滑、引力漩涡连绵不断；较低时动作灵敏沉稳。\n• 强效磁性 (Attraction)：调整指尖和星核的磁吸拉力。\n• 重力感应 (G-Sensor)：开启后，倾斜您的手机，可以看到星尘顺应重力方向优雅倾侧流淌！",
+                            text = "🔬 物理动力学参数微调：\n• 能量阻尼 (Friction)：修改太空星尘的滞空惯性。接近 0.98 时，流动飘逸、回弹轻缓；数值较低时，星河反应沉稳迅速。\n• 强效磁吸 (Attraction)：调整核星对悬空手势的吸扯拉力。\n• 重力感倾：开启重力倾斜后，旋转机身，恒明星云粒子将顺应地球引力方向流散倾覆！",
                             color = Color.LightGray,
                             fontSize = 13.sp
                         )
@@ -465,6 +475,7 @@ fun ControlCenterCard(
     accentColor: Color,
     onTriggerExplode: () -> Unit,
     onResetEngine: () -> Unit,
+    onCollapse: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -487,15 +498,49 @@ fun ControlCenterCard(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Drag indicators
-            Box(
+            // Highly intuitive and clickable drag & collapse top bar
+            Column(
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(42.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0x33FFFFFF))
-            )
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            if (dragAmount.y > 10f) {
+                                onCollapse()
+                            }
+                        }
+                    }
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onCollapse() }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(48.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0x33FFFFFF))
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Collapse Panel",
+                        tint = accentColor.copy(alpha = 0.8f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "点击或向下滑动收起面板",
+                        color = Color.LightGray.copy(alpha = 0.8f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             // Segmented Header / Modes Selection
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -695,61 +740,111 @@ fun ControlCenterCard(
                                 )
                             )
                         }
+                    }
+                }
 
-                        // Auxiliary Toggle Options (Glow, G-sensor tilt, & Air hand gesture toggle)
-                        Row(
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Beautiful full-width Toggles Card
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "⚙️ 辅助特效与传感器 (Feature Toggles)",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Glow Option Card
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (glowEnabled) accentColor.copy(alpha = 0.15f) else Color(0x33000000))
+                                .border(1.dp, if (glowEnabled) accentColor else Color(0x13FFFFFF), RoundedCornerShape(12.dp))
+                                .clickable { onGlowChange(!glowEnabled) }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            // High Graphics layered Glow
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onGlowChange(!glowEnabled) }
-                                    .padding(vertical = 4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Checkbox(
                                     checked = glowEnabled,
                                     onCheckedChange = onGlowChange,
-                                    colors = CheckboxDefaults.colors(checkedColor = accentColor)
+                                    colors = CheckboxDefaults.colors(checkedColor = accentColor),
+                                    modifier = Modifier.scale(0.85f)
                                 )
-                                Text("辉光", color = Color.LightGray, fontSize = 11.sp)
+                                Text(
+                                    text = "霓虹辉光",
+                                    color = if (glowEnabled) Color.White else Color.Gray,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (glowEnabled) FontWeight.Bold else FontWeight.Normal
+                                )
                             }
+                        }
 
-                            // G-sensor tilt gravity modifier
+                        // Gravity Sensor Option Card
+                        Box(
+                            modifier = Modifier
+                                .weight(1.0f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (sensorEnabled) accentColor.copy(alpha = 0.15f) else Color(0x33000000))
+                                .border(1.dp, if (sensorEnabled) accentColor else Color(0x13FFFFFF), RoundedCornerShape(12.dp))
+                                .clickable { onSensorChange(!sensorEnabled) }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onSensorChange(!sensorEnabled) }
-                                    .padding(vertical = 4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Checkbox(
                                     checked = sensorEnabled,
                                     onCheckedChange = onSensorChange,
-                                    colors = CheckboxDefaults.colors(checkedColor = accentColor)
+                                    colors = CheckboxDefaults.colors(checkedColor = accentColor),
+                                    modifier = Modifier.scale(0.85f)
                                 )
-                                Text("重力", color = Color.LightGray, fontSize = 11.sp)
+                                Text(
+                                    text = "重力感倾",
+                                    color = if (sensorEnabled) Color.White else Color.Gray,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (sensorEnabled) FontWeight.Bold else FontWeight.Normal
+                                )
                             }
+                        }
 
-                            // Camera Air Gesture detection modifier
+                        // Air Gesture Option Card
+                        Box(
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (airGestureEnabled) accentColor.copy(alpha = 0.18f) else Color(0x33000000))
+                                .border(1.dp, if (airGestureEnabled) accentColor else Color(0x13FFFFFF), RoundedCornerShape(12.dp))
+                                .clickable { onAirGestureChange(!airGestureEnabled) }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onAirGestureChange(!airGestureEnabled) }
-                                    .padding(vertical = 4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Checkbox(
                                     checked = airGestureEnabled,
                                     onCheckedChange = onAirGestureChange,
-                                    colors = CheckboxDefaults.colors(checkedColor = accentColor)
+                                    colors = CheckboxDefaults.colors(checkedColor = accentColor),
+                                    modifier = Modifier.scale(0.85f)
                                 )
-                                Text("隔空手势", color = Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "隔空手势 🌟",
+                                    color = if (airGestureEnabled) Color.White else Color.Gray,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }

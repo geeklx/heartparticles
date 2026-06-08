@@ -16,3 +16,13 @@
 local.properties
 .env
 debug.keystore
+
+# Compiled Android artifacts & bundles
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.keystore
+!debug.keystore
+
